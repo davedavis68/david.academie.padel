@@ -5,6 +5,8 @@ try{process.loadEnvFile(path.join(__dirname,'.env'))}catch{}
 const E=process.env, PORT=E.PORT||3000, BASE=(E.BASE_URL||`http://localhost:${PORT}`).replace(/\/$/,'');
 const PRICES={1:5000,2:5400,3:5800,4:6000}; // centimes, total pour 1 h
 const COURTS=4; // terrains pour les cours (le 5e terrain, 1v1, n'est pas utilisé pour les cours)
+// Les fichiers du site sont dans le dossier public ; à défaut, à côté de server.js
+const PUB=fs.existsSync(path.join(__dirname,'public'))?path.join(__dirname,'public'):__dirname;
 const db=new DatabaseSync(E.DB_FILE||path.join(__dirname,'padel.db'));
 db.exec(`PRAGMA foreign_keys=ON;
 CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY,name TEXT,email TEXT UNIQUE,phone TEXT,pass TEXT,admin INTEGER DEFAULT 0,coach INTEGER DEFAULT 0,consent INTEGER);
@@ -222,13 +224,13 @@ async function api(req,res,url){
  }
  fail(404,'Introuvable')
 }
-const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.webmanifest':'application/manifest+json'};
+const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.png':'image/png','.jpg':'image/jpeg','.webmanifest':'application/manifest+json'};
 http.createServer(async(req,res)=>{
  try{
   const url=new URL(req.url,'http://x');
   if(url.pathname.startsWith('/api/')){const out=await api(req,res,url);res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});return res.end(JSON.stringify(out))}
-  const name=url.pathname==='/'?'index.html':path.basename(url.pathname),file=path.join(__dirname,'public',name);
-  if(!types[path.extname(name)]||!fs.existsSync(file)){res.writeHead(404);return res.end()}
+  const name=url.pathname==='/'?'index.html':path.basename(url.pathname),file=path.join(PUB,name);
+  if(!types[path.extname(name)]||name==='server.js'||!fs.existsSync(file)){res.writeHead(404);return res.end()}
   res.writeHead(200,{'content-type':types[path.extname(name)]});res.end(fs.readFileSync(file));
  }catch(e){if(!e.code||typeof e.code!=='number')console.error(e);const c=typeof e.code==='number'?e.code:500;res.writeHead(c,{'content-type':'application/json'});res.end(JSON.stringify({error:c===500?'Erreur serveur':e.message}))}
 }).listen(PORT,()=>{console.log('Site prêt : '+BASE);tick();setInterval(tick,60000)});
